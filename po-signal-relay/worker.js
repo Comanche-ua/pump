@@ -118,9 +118,9 @@ const J = (code, obj, headers = {}) => new Response(obj === undefined ? null : J
 export class Relay extends DurableObject {
   async fetch(req) {
     const TOKEN = this.env.TOKEN || '';
-    if (TOKEN.length < 16) return J(500, { error: 'set secret TOKEN (16+ characters)' });
     const path = new URL(req.url).pathname;
-    if (path === '/health') return J(200, { ok: true, deviceOnline: !!online(), stateAgeSec: state ? Math.round((Date.now() - stateAt) / 1000) : null });
+    if (path === '/health' || path === '/') return J(200, { ok: true, tokenSet: TOKEN.length >= 16, deviceOnline: !!online(), stateAgeSec: state ? Math.round((Date.now() - stateAt) / 1000) : null });
+    if (TOKEN.length < 16) return J(500, { error: 'set secret TOKEN (16+ characters) in Cloudflare: Settings → Variables and Secrets' });
     if (path === '/api/device/sync' && req.method === 'POST') {
       if (req.headers.get('x-token') !== TOKEN) return J(401, { error: 'unauthorized' });
       let body; try { body = JSON.parse((await req.text()) || '{}'); } catch (e) { return J(400, { error: 'bad json' }); }

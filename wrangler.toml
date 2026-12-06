@@ -1,0 +1,12 @@
+# Cloudflare Workers Builds для проекта «pump»: разворачивает коннектор PO Сигнал из папки po-signal-relay.
+name = "pump"
+main = "po-signal-relay/worker.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Relay"]
