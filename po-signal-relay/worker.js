@@ -119,13 +119,17 @@ export class Relay extends DurableObject {
   async fetch(req) {
     // Токен: секрет TOKEN в Cloudflare, а если его нет — первый токен, с которым пришло приложение (запоминается навсегда).
     if (this.tok === undefined) this.tok = (await this.ctx.storage.get('token')) || '';
-    const path = new URL(req.url).pathname;
+    let path = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
+    const LOG = this.log || (this.log = []);
+    const mask = x => x.replace(/[0-9a-f]{12,}/gi, m => m.slice(0, 4) + '…');
+    LOG.push({ t: new Date().toISOString().slice(11, 19), m: req.method, p: mask(path), ua: (req.headers.get('user-agent') || '').slice(0, 40), acc: (req.headers.get('accept') || '').slice(0, 40) });
+    if (LOG.length > 30) LOG.shift();
     if (!this.env.TOKEN && !this.tok && path === '/api/device/sync' && req.method === 'POST') {
       const t = req.headers.get('x-token') || '';
       if (t.length >= 16) { this.tok = t; await this.ctx.storage.put('token', t); }
     }
     const TOKEN = this.env.TOKEN || this.tok || '';
-    if (path === '/health' || path === '/') return J(200, { ok: true, tokenSet: TOKEN.length >= 16, deviceOnline: !!online(), stateAgeSec: state ? Math.round((Date.now() - stateAt) / 1000) : null });
+    if (path === '/health' || path === '/') return J(200, { ok: true, tokenSet: TOKEN.length >= 16, deviceOnline: !!online(), stateAgeSec: state ? Math.round((Date.now() - stateAt) / 1000) : null, recent: LOG.filter(x => !x.p.startsWith('/api/')).slice(-15) });
     if (TOKEN.length < 16) return J(500, { error: 'no token yet: open the PO Signal app and save the server address there' });
     if (path === '/api/device/sync' && req.method === 'POST') {
       if (req.headers.get('x-token') !== TOKEN) return J(401, { error: 'unauthorized' });
