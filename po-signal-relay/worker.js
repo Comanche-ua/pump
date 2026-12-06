@@ -147,6 +147,7 @@ export class Relay extends DurableObject {
 
 export default {
   async fetch(req, env) {
+    if (new URL(req.url).pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /health\nDisallow: /mcp/\n', { headers: { 'Content-Type': 'text/plain' } });
     const stub = env.RELAY.get(env.RELAY.idFromName('main'));
     return stub.fetch(req);
   },
