@@ -1,0 +1,15 @@
+{
+  "name": "po-signal-relay",
+  "private": true,
+  "version": "1.1.0",
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "TOKEN": {
+        "description": "Токен из приложения PO Сигнал: ИИ-помощник → Ещё… → Настроить связь с Claude (поле «Токен», 16+ символов)."
+      }
+    }
+  }
+}
