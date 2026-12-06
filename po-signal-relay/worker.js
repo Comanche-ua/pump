@@ -23,6 +23,7 @@ const TOOLS = [
   { name: 'set_plan', description: 'Set or adjust the 100-step plan: goal balance, start (defaults to current balance; changing start or target recomputes steps), optional deadline in days (0 = none), steps per day when there is no deadline, and daily stop-loss percent. Only the fields you pass change.', inputSchema: { type: 'object', properties: { target: { type: 'number', exclusiveMinimum: 0 }, start: { type: 'number', exclusiveMinimum: 0 }, deadlineDays: { type: 'integer', minimum: 0, maximum: 3650 }, stepsPerDay: { type: 'integer', minimum: 1, maximum: 20 }, dayStopPercent: { type: 'integer', minimum: 1, maximum: 30 } }, required: ['target'] } },
   { name: 'get_forecast', description: 'The last AI forecast made by the app (Gemini or another model): symbol, direction, expiry, confidence, entry level, reason, age. Use it to give a second opinion.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_diary', description: 'Signal diary report: how often each signal source (AI, strategies, bloggers) actually won, with confidence intervals vs the break-even win rate, plus the honest win counter.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'submit_forecast', description: 'Send your own forecast for the pair open in the app (second opinion for the user). The app shows it to the user and records it in the signal diary as "Claude (чат)" so its real win rate is tracked. It does NOT open a trade and AUTO does not use it. Base it on get_state/get_candles; give an honest confidence.', inputSchema: { type: 'object', properties: { dir: { type: 'string', enum: ['up', 'down'] }, expirySec: { type: 'integer', minimum: 30, maximum: 14400, description: 'Expiry in seconds, e.g. 60, 180, 300' }, confidence: { type: 'integer', minimum: 0, maximum: 99 }, reason: { type: 'string', maxLength: 400 }, symbol: { type: 'string', description: 'Defaults to the pair open in the app' } }, required: ['dir', 'expirySec', 'confidence', 'reason'] } },
   { name: 'stop_auto', description: 'Stop the app AUTO mode (automatic trading). Claude cannot start AUTO, only stop it.', inputSchema: { type: 'object', properties: {} } },
 ];
 
@@ -35,6 +36,12 @@ function validate(name, a) {
     case 'set_stake': if (typeof a.amount !== 'number' || !(a.amount >= 1)) return 'amount must be a number >= 1'; break;
     case 'set_expiry': if (!EXPIRY.includes(a.seconds)) return 'seconds must be one of ' + EXPIRY.join(', '); break;
     case 'set_timeframe': if (!TFS.includes(a.tf)) return 'tf must be 60, 300 or 900'; break;
+    case 'submit_forecast':
+      if (!['up', 'down'].includes(a.dir)) return 'dir must be up or down';
+      if (!Number.isInteger(a.expirySec) || a.expirySec < 30 || a.expirySec > 14400) return 'expirySec must be an integer 30..14400';
+      if (!Number.isInteger(a.confidence) || a.confidence < 0 || a.confidence > 99) return 'confidence must be an integer 0..99';
+      if (typeof a.reason !== 'string' || a.reason.length > 400) return 'reason must be a string up to 400 characters';
+      break;
     case 'post_note':
       if (typeof a.text !== 'string' || !a.text.trim() || a.text.length > 500) return 'text must be 1..500 characters';
       if (a.level !== undefined && !['info', 'warn', 'stop'].includes(a.level)) return 'level must be info, warn or stop';
@@ -86,7 +93,7 @@ async function callTool(name, a) {
     if (name === 'get_forecast') return text(state.lastForecast ? { ...state.lastForecast, auto: state.auto } : 'No AI forecast yet');
     if (name === 'get_diary') return text((state.diary || 'Diary is empty') + '\n\nHonest counter: ' + (state.honestCounter || ''));
   }
-  const type = name === 'post_note' ? 'note' : name;
+  const type = name === 'post_note' ? 'note' : name === 'submit_forecast' ? 'forecast' : name;
   return runCommand(type, a);
 }
 
